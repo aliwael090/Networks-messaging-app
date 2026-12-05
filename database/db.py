@@ -1,0 +1,153 @@
+import sqlite3
+
+DB_PATH = "database/chat.db"
+SCHEMA_PATH = "database/schema.sql"
+
+def init_db():
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    file = open(SCHEMA_PATH, "r")
+    sql_script = file.read()
+    file.close()
+    cursor.executescript(sql_script)
+    conn.commit()
+    conn.close()
+
+def register_user(username, password):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT user_id FROM users WHERE username = ?", (username,))
+    existing = cursor.fetchone()
+    if existing is not None:
+        conn.close()
+        return {"status": "error", "message": "Username already exists"}
+
+    cursor.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password))
+    user_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return {"status": "ok", "user_id": user_id, "username": username}
+
+def login_user(username, password):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT user_id, username FROM users WHERE username = ? AND password = ?", (username, password))
+    row = cursor.fetchone()
+    conn.close()
+    if row is not None:
+        return {"status": "ok", "user_id": row[0], "username": row[1]}
+    return {"status": "error", "message": "Invalid username or password"}
+
+def get_or_create_dm(user1_id, user2_id):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT conv_id FROM conversations WHERE is_group = 0")
+    dms = cursor.fetchall()
+
+    for dm in dms:
+        cid = dm[0]
+        cursor.execute("SELECT * FROM conversation_members WHERE conv_id = ? AND user_id = ?", (cid, user1_id))
+        m1 = cursor.fetchone()
+        cursor.execute("SELECT * FROM conversation_members WHERE conv_id = ? AND user_id = ?", (cid, user2_id))
+        m2 = cursor.fetchone()
+        if m1 is not None and m2 is not None:
+            conn.close()
+            return cid
+
+    cursor.execute("INSERT INTO conversations (is_group) VALUES (0)")
+    conv_id = cursor.lastrowid
+    cursor.execute("INSERT INTO conversation_members (conv_id, user_id) VALUES (?, ?)", (conv_id, user1_id))
+    cursor.execute("INSERT INTO conversation_members (conv_id, user_id) VALUES (?, ?)", (conv_id, user2_id))
+    conn.commit()
+    conn.close()
+    return conv_id
+
+def create_group(group_name, member_ids):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("INSERT INTO conversations (conv_name, is_group) VALUES (?, 1)", (group_name,))
+    conv_id = cursor.lastrowid
+    for uid in member_ids:
+        cursor.execute("INSERT INTO conversation_members (conv_id, user_id) VALUES (?, ?)", (conv_id, uid))
+    conn.commit()
+    conn.close()
+    return conv_id
+
+def save_message(client_msg_uuid, conv_id, sender_id, protocol_used, content):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT msg_id, sent_at FROM messages WHERE client_msg_uuid = ?", (client_msg_uuid,))
+    existing = cursor.fetchone()
+    if existing is not None:
+        conn.close()
+        return {"msg_id": existing[0], "duplicate": True, "sent_at": existing[1]}
+
+    cursor.execute(
+        "INSERT INTO messages (client_msg_uuid, conv_id, sender_id, protocol_used, content) VALUES (?, ?, ?, ?, ?)",
+        (client_msg_uuid, conv_id, sender_id, protocol_used, content)
+    )
+    msg_id = cursor.lastrowid
+
+    cursor.execute("SELECT user_id FROM conversation_members WHERE conv_id = ? AND user_id != ?", (conv_id, sender_id))
+    recipients = cursor.fetchall()
+    for r in recipients:
+        cursor.execute("INSERT INTO message_status (msg_id, recipient_id, is_delivered) VALUES (?, ?, 0)", (msg_id, r[0]))
+
+    cursor.execute("SELECT sent_at FROM messages WHERE msg_id = ?", (msg_id,))
+    sent_at = cursor.fetchone()[0]
+    conn.commit()
+    conn.close()
+    return {"msg_id": msg_id, "duplicate": False, "sent_at": sent_at}
+
+def get_undelivered_messages(user_id):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT msg_id FROM message_status WHERE recipient_id = ? AND is_delivered = 0", (user_id,))
+    pending = cursor.fetchall()
+
+    results = []
+    for item in pending:
+        cursor.execute("SELECT msg_id, client_msg_uuid, conv_id, sender_id, protocol_used, content, sent_at FROM messages WHERE msg_id = ?", (item[0],))
+        msg = cursor.fetchone()
+        cursor.execute("SELECT username FROM users WHERE user_id = ?", (msg[3],))
+        sender = cursor.fetchone()
+        results.append({
+            "msg_id": msg[0],
+            "client_msg_uuid": msg[1],
+            "conv_id": msg[2],
+            "sender": sender[0],
+            "protocol_used": msg[4],
+            "content": msg[5],
+            "sent_at": msg[6]
+        })
+    conn.close()
+    return results
+
+def mark_messages_delivered(user_id, msg_ids):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    for mid in msg_ids:
+        cursor.execute("UPDATE message_status SET is_delivered = 1 WHERE recipient_id = ? AND msg_id = ?", (user_id, mid))
+    conn.commit()
+    conn.close()
+
+def get_chat_history(conv_id):
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT msg_id, client_msg_uuid, sender_id, protocol_used, content, sent_at FROM messages WHERE conv_id = ? ORDER BY msg_id ASC", (conv_id,))
+    rows = cursor.fetchall()
+
+    history = []
+    for msg in rows:
+        cursor.execute("SELECT username FROM users WHERE user_id = ?", (msg[2],))
+        sender = cursor.fetchone()
+        history.append({
+            "msg_id": msg[0],
+            "client_msg_uuid": msg[1],
+            "sender": sender[0],
+            "protocol_used": msg[3],
+            "content": msg[4],
+            "sent_at": msg[5]
+        })
+    conn.close()
+    return history

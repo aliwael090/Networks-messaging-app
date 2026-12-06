@@ -7,36 +7,82 @@
   <title>Server test</title>
   <style>
     body { font-family: sans-serif; margin: 16px; }
-    #log { border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 8px; margin-bottom: 8px; }
-    input { width: 70%; font-size: 16px; }
+    #log { border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 8px; margin: 8px 0; white-space: pre-wrap; }
+    input { font-size: 16px; margin: 2px 0; }
     button { font-size: 16px; }
+    .error { color: red; }
+    .ack { color: gray; font-size: 12px; }
   </style>
 </head>
 <body>
   <h3>Server test</h3>
   <p id="status">Connecting...</p>
+
+  <div id="loginBox">
+    <input id="me" placeholder="Your name">
+    <button onclick="login()">Log in</button>
+  </div>
+
   <div id="log"></div>
-  <input id="box" placeholder="Type a message">
+  <input id="to" placeholder="Send to (name)"><br>
+  <input id="box" placeholder="Message" style="width:70%">
   <button onclick="sendMessage()">Send</button>
 
   <script>
-    // Connect to the same computer that served this page, on the /ws path.
-    const ws = new WebSocket("ws://" + location.host + "/ws");
+    // Connect with Protocol A (JSON). The server also accepts ?proto=text.
+    const ws = new WebSocket("ws://" + location.host + "/ws?proto=json");
 
-    ws.onopen = () => document.getElementById("status").textContent = "Connected";
-    ws.onclose = () => document.getElementById("status").textContent = "Disconnected";
+    ws.onopen = () => setStatus("Connected - please log in");
+    ws.onclose = () => setStatus("Disconnected");
 
-    // When the server sends us a message, add it to the log.
+    // Every message from the server is one JSON object (Mahmoud's contract).
     ws.onmessage = (event) => {
-      const line = document.createElement("div");
-      line.textContent = event.data;
-      document.getElementById("log").appendChild(line);
+      const msg = JSON.parse(event.data);
+      if (msg.type === "LOGIN_OK") {
+        setStatus("Logged in as " + msg.username);
+        document.getElementById("loginBox").style.display = "none";
+      } else if (msg.type === "DELIVER") {
+        addLine(msg.from + ": " + msg.content, "");
+      } else if (msg.type === "ACK") {
+        addLine("✓ server got message #" + msg.msg_id, "ack");
+      } else if (msg.type === "ERROR") {
+        addLine("Error " + msg.code + ": " + msg.reason, "error");
+      }
     };
 
+    function login() {
+      ws.send(JSON.stringify({ type: "LOGIN", username: val("me"), password: "" }));
+    }
+
     function sendMessage() {
-      const box = document.getElementById("box");
-      ws.send(box.value);
-      box.value = "";
+      const msg = {
+        type: "SEND",
+        uuid: makeId(),        // unique id made by the phone
+        conv_id: 0,            // real conversations come in step 3
+        from: val("me"),
+        to: val("to"),
+        content: document.getElementById("box").value,
+        ts: Date.now() / 1000  // send time in seconds (for latency later)
+      };
+      ws.send(JSON.stringify(msg));
+      addLine("me → " + msg.to + ": " + msg.content, "");
+      document.getElementById("box").value = "";
+    }
+
+    // crypto.randomUUID() only works on https/localhost, so make our own id.
+    function makeId() {
+      return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
+    }
+
+    function val(id) { return document.getElementById(id).value.trim(); }
+    function setStatus(t) { document.getElementById("status").textContent = t; }
+    function addLine(text, cls) {
+      const line = document.createElement("div");
+      line.textContent = text;
+      line.className = cls;
+      const log = document.getElementById("log");
+      log.appendChild(line);
+      log.scrollTop = log.scrollHeight;
     }
   </script>
 </body>

@@ -9,7 +9,8 @@ It answers three questions for the rest of the server:
 
 
 class ConnectionManager:
-    def __init__(self):
+    def __init__(self, metrics):
+        self.metrics = metrics   # to count the bytes we send
         # username -> (websocket, protocol module)
         # We store the protocol too, because each phone may use a different one
         # (JSON or CTP/1), so every message must be encoded for ITS receiver.
@@ -33,8 +34,13 @@ class ConnectionManager:
         return username in self.active
 
     def count(self):
-        """Number of users online right now (used later by the metrics page)."""
+        """Number of users online right now (shown on the metrics page)."""
         return len(self.active)
+
+    def online_list(self):
+        """[{"username": ..., "protocol": ...}] for the metrics page."""
+        return [{"username": name, "protocol": protocol.NAME}
+                for name, (ws, protocol) in self.active.items()]
 
     async def send_to(self, username, msg):
         """Send a message dict to one user.
@@ -45,7 +51,9 @@ class ConnectionManager:
         ws, protocol = self.active[username]
         try:
             # Encode with the RECEIVER's protocol, then send it as one WebSocket frame.
-            await ws.send_text(protocol.encode(msg))
+            text = protocol.encode(msg)
+            await ws.send_text(text)
+            self.metrics.bytes_out(text)
             return True
         except Exception:
             # The socket died while sending (phone vanished). Treat as offline.

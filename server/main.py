@@ -1,7 +1,7 @@
 """
 main.py - the chat server (Student 2: Anas).
 
-STEP 3 version (connected to Ali's database):
+STEP 5 version (database + heartbeat + live metrics page at /metrics):
 - A phone connects to /ws?proto=json (or ?proto=text for Mahmoud's CTP/1).
 - First message: REGISTER (new account) or LOGIN (existing account).
 - Right after login, the server sends every message the user missed while offline.
@@ -22,13 +22,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from protocols import json_protocol, text_protocol
 from protocols.message_types import (REGISTER, LOGIN, LOGIN_OK, SEND, DELIVER,
                                      ACK, ERROR)
 from server import storage
 from server.connection_manager import ConnectionManager
+from server.metrics import Metrics
 
 
 @asynccontextmanager
@@ -45,14 +46,27 @@ HERE = Path(__file__).parent
 # The two application-layer protocols (Mahmoud's code), chosen by ?proto=...
 PROTOCOLS = {json_protocol.NAME: json_protocol, text_protocol.NAME: text_protocol}
 
-# Who is online right now.
-manager = ConnectionManager()
+# Live statistics, and who is online right now.
+metrics = Metrics()
+manager = ConnectionManager(metrics)
 
 
 @app.get("/")
 async def home():
     """When a phone opens the address, send it the test page."""
     return FileResponse(HERE / "static" / "test.html")
+
+
+@app.get("/metrics")
+async def metrics_page():
+    """The live dashboard (open it on the laptop during the demo)."""
+    return FileResponse(HERE / "static" / "metrics.html")
+
+
+@app.get("/metrics/data")
+async def metrics_data():
+    """The numbers, as JSON. The dashboard asks for them every second."""
+    return JSONResponse(metrics.snapshot(manager))
 
 
 @app.websocket("/ws")
@@ -65,16 +79,20 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
         return
 
     await ws.accept()
+    metrics.socket_opened()
     user = None   # becomes {"user_id": ..., "username": ...} after login
 
     async def reply(msg):
         """Send a message back to THIS phone, in its own protocol."""
-        await ws.send_text(protocol.encode(msg))
+        text = protocol.encode(msg)
+        await ws.send_text(text)
+        metrics.bytes_out(text)
 
     try:
         while True:
             # 2. Wait for the next message (does not block other phones).
             raw = await ws.receive_text()
+            metrics.bytes_in(raw)
 
             # 3. Turn the text into a dict. Bad input -> ERROR, never a crash.
             try:
@@ -97,6 +115,7 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
             if msg["type"] == SEND:
                 await handle_send(user, msg, protocol, reply)
             elif msg["type"] == ACK:
+                metrics.delivery_confirmed(msg["msg_id"], user["username"])
                 await storage.mark_delivered(user["user_id"], msg["msg_id"])
             else:
                 await reply({"type": ERROR, "code": 400,
@@ -107,6 +126,7 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
 
     finally:
         # 6. Runs however the connection ended: forget this phone only.
+        metrics.socket_closed()
         if user is not None:
             manager.remove(user["username"], ws)
             print(user["username"], "disconnected | online:", manager.count())
@@ -143,6 +163,7 @@ async def send_missed_messages(user, reply):
 
 async def handle_send(user, msg, protocol, reply):
     """A logged-in user sent a chat message."""
+    metrics.message_received()
     if msg["to"] == "":
         await reply({"type": ERROR, "code": 400,
                      "reason": "group messages are not supported yet"})
@@ -176,5 +197,7 @@ async def handle_send(user, msg, protocol, reply):
     deliver = {"type": DELIVER, "uuid": msg["uuid"], "msg_id": saved["msg_id"],
                "conv_id": conv_id, "from": user["username"], "to": msg["to"],
                "content": msg["content"], "ts": msg["ts"]}
+    metrics.delivery_started(saved["msg_id"], msg["to"])
     if not await manager.send_to(msg["to"], deliver):
+        metrics.delivery_cancelled(saved["msg_id"], msg["to"])
         print("  ", msg["to"], "is offline: message", saved["msg_id"], "kept for later")

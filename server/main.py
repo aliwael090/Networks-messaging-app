@@ -15,7 +15,7 @@ Guarantees:
   stored or delivered twice.
 
 Run from the main project folder:
-    uvicorn server.main:app --host 0.0.0.0 --port 8000
+    python3 -m server        (see server/__main__.py for the heartbeat settings)
 """
 
 from contextlib import asynccontextmanager

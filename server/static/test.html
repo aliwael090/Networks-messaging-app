@@ -19,47 +19,76 @@
   <p id="status">Connecting...</p>
 
   <div id="loginBox">
-    <input id="me" placeholder="Your name">
-    <button onclick="login()">Log in</button>
+    <input id="me" placeholder="Username"><br>
+    <input id="pw" placeholder="Password" type="password"><br>
+    <button onclick="login('REGISTER')">Register</button>
+    <button onclick="login('LOGIN')">Log in</button>
   </div>
 
   <div id="log"></div>
-  <input id="to" placeholder="Send to (name)"><br>
+  <input id="to" placeholder="Send to (username)"><br>
   <input id="box" placeholder="Message" style="width:70%">
   <button onclick="sendMessage()">Send</button>
 
   <script>
-    // Connect with Protocol A (JSON). The server also accepts ?proto=text.
-    const ws = new WebSocket("ws://" + location.host + "/ws?proto=json");
+    let ws = null;
+    let account = null;            // {username, password} after a successful login
+    const seen = new Set();        // msg_ids already shown -> never show one twice
 
-    ws.onopen = () => setStatus("Connected - please log in");
-    ws.onclose = () => setStatus("Disconnected");
+    // Connect, and connect AGAIN automatically whenever the connection drops
+    // (e.g. airplane mode). After reconnecting we log in again by ourselves,
+    // and the server then sends every message we missed.
+    function connect() {
+      ws = new WebSocket("ws://" + location.host + "/ws?proto=json");
 
-    // Every message from the server is one JSON object (Mahmoud's contract).
-    ws.onmessage = (event) => {
-      const msg = JSON.parse(event.data);
-      if (msg.type === "LOGIN_OK") {
-        setStatus("Logged in as " + msg.username);
-        document.getElementById("loginBox").style.display = "none";
-      } else if (msg.type === "DELIVER") {
-        addLine(msg.from + ": " + msg.content, "");
-      } else if (msg.type === "ACK") {
-        addLine("✓ server got message #" + msg.msg_id, "ack");
-      } else if (msg.type === "ERROR") {
-        addLine("Error " + msg.code + ": " + msg.reason, "error");
-      }
-    };
+      ws.onopen = () => {
+        if (account) {
+          setStatus("Reconnected - logging in again...");
+          ws.send(JSON.stringify({ type: "LOGIN", username: account.username, password: account.password }));
+        } else {
+          setStatus("Connected - please register or log in");
+        }
+      };
 
-    function login() {
-      ws.send(JSON.stringify({ type: "LOGIN", username: val("me"), password: "" }));
+      ws.onclose = () => {
+        setStatus("Disconnected - retrying in 2 s...");
+        setTimeout(connect, 2000);
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (msg.type === "LOGIN_OK") {
+          account = { username: val("me") || account.username, password: val("pw") || account.password };
+          setStatus("Logged in as " + msg.username);
+          document.getElementById("loginBox").style.display = "none";
+        } else if (msg.type === "DELIVER") {
+          // Confirm to the server that we got it, so it is marked delivered.
+          ws.send(JSON.stringify({ type: "ACK", uuid: msg.uuid, msg_id: msg.msg_id }));
+          if (!seen.has(msg.msg_id)) {          // show each message only once
+            seen.add(msg.msg_id);
+            addLine(msg.from + ": " + msg.content, "");
+          }
+        } else if (msg.type === "ACK") {
+          addLine("✓ saved on server as #" + msg.msg_id, "ack");
+        } else if (msg.type === "ERROR") {
+          addLine("Error " + msg.code + ": " + msg.reason, "error");
+        }
+      };
+    }
+
+    // When the phone gets its network back, reconnect right away (do not wait 2 s).
+    window.addEventListener("online", () => { if (ws.readyState !== WebSocket.OPEN) connect(); });
+
+    function login(type) {
+      ws.send(JSON.stringify({ type: type, username: val("me"), password: val("pw") }));
     }
 
     function sendMessage() {
       const msg = {
         type: "SEND",
         uuid: makeId(),        // unique id made by the phone
-        conv_id: 0,            // real conversations come in step 3
-        from: val("me"),
+        conv_id: 0,            // the server finds the real conversation
+        from: account.username,
         to: val("to"),
         content: document.getElementById("box").value,
         ts: Date.now() / 1000  // send time in seconds (for latency later)
@@ -84,6 +113,8 @@
       log.appendChild(line);
       log.scrollTop = log.scrollHeight;
     }
+
+    connect();
   </script>
 </body>
 </html>

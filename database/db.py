@@ -176,3 +176,14 @@ def get_chat_history(conv_id):
         })
     conn.close()
     return history
+
+def get_user_id(username):
+    """Return the user_id for a username, or None if no such user exists."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT user_id FROM users WHERE username = ?", (username,))
+    row = cursor.fetchone()
+    conn.close()
+    if row is None:
+        return None
+    return row[0]

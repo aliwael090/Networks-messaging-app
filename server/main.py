@@ -1,26 +1,44 @@
 """
 main.py - the chat server (Student 2: Anas).
 
-STEP 2 version:
+STEP 3 version (connected to Ali's database):
 - A phone connects to /ws?proto=json (or ?proto=text for Mahmoud's CTP/1).
-- Its first message must be LOGIN. After that it can SEND messages.
-- Each message is delivered ONLY to the user named in its "to" field.
-- The sender gets an ACK back ("the server got your message").
+- First message: REGISTER (new account) or LOGIN (existing account).
+- Right after login, the server sends every message the user missed while offline.
+- SEND: the server SAVES the message first, ACKs the sender, then delivers it.
+- When the receiver's phone ACKs a message, it is marked delivered in the DB.
+
+Guarantees:
+- No loss: a message is stored before anything else, and stays "undelivered"
+  until the receiver's phone confirms it (ACK). Unconfirmed = sent again at login.
+- No duplicates: the phone's uuid is unique in the DB, so a re-sent copy is not
+  stored or delivered twice.
 
 Run from the main project folder:
     uvicorn server.main:app --host 0.0.0.0 --port 8000
 """
 
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 
 from protocols import json_protocol, text_protocol
-from protocols.message_types import LOGIN, LOGIN_OK, SEND, DELIVER, ACK, ERROR
+from protocols.message_types import (REGISTER, LOGIN, LOGIN_OK, SEND, DELIVER,
+                                     ACK, ERROR)
+from server import storage
 from server.connection_manager import ConnectionManager
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app):
+    """Runs once when the server starts: make sure the database tables exist."""
+    await storage.init()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 HERE = Path(__file__).parent
 
@@ -29,9 +47,6 @@ PROTOCOLS = {json_protocol.NAME: json_protocol, text_protocol.NAME: text_protoco
 
 # Who is online right now.
 manager = ConnectionManager()
-
-# Temporary message numbering. In step 3 the database will give the real msg_id.
-next_msg_id = 1
 
 
 @app.get("/")
@@ -50,7 +65,7 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
         return
 
     await ws.accept()
-    username = None   # nobody has logged in on this socket yet
+    user = None   # becomes {"user_id": ..., "username": ...} after login
 
     async def reply(msg):
         """Send a message back to THIS phone, in its own protocol."""
@@ -68,21 +83,21 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
                 await reply({"type": ERROR, "code": 400, "reason": str(error)})
                 continue
 
-            # 4. The first message must be LOGIN.
-            if username is None:
-                if msg["type"] != LOGIN:
-                    await reply({"type": ERROR, "code": 401, "reason": "log in first"})
-                    continue
-                username = msg["username"]      # step 3: check the password in the DB
-                manager.add(username, ws, protocol)
-                print(username, "logged in using", protocol.NAME,
-                      "| online:", manager.count())
-                await reply({"type": LOGIN_OK, "user_id": 0, "username": username})
+            # 4. Not logged in yet: only REGISTER or LOGIN are allowed.
+            if user is None:
+                user = await handle_login(msg, reply)
+                if user is not None:
+                    manager.add(user["username"], ws, protocol)
+                    print(user["username"], "logged in using", protocol.NAME,
+                          "| online:", manager.count())
+                    await send_missed_messages(user, reply)
                 continue
 
             # 5. Logged in: handle the message by its type.
             if msg["type"] == SEND:
-                await handle_send(username, msg, reply)
+                await handle_send(user, msg, protocol, reply)
+            elif msg["type"] == ACK:
+                await storage.mark_delivered(user["user_id"], msg["msg_id"])
             else:
                 await reply({"type": ERROR, "code": 400,
                              "reason": msg["type"] + " is not supported yet"})
@@ -92,26 +107,74 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
 
     finally:
         # 6. Runs however the connection ended: forget this phone only.
-        if username is not None:
-            manager.remove(username, ws)
-            print(username, "disconnected | online:", manager.count())
+        if user is not None:
+            manager.remove(user["username"], ws)
+            print(user["username"], "disconnected | online:", manager.count())
 
 
-async def handle_send(sender, msg, reply):
-    """A logged-in user sent a chat message: forward it to the receiver only."""
-    global next_msg_id
-    msg_id = next_msg_id
-    next_msg_id += 1
+async def handle_login(msg, reply):
+    """Handle REGISTER or LOGIN. Returns the user dict, or None if it failed."""
+    if msg["type"] == REGISTER:
+        result = await storage.register(msg["username"], msg["password"])
+    elif msg["type"] == LOGIN:
+        result = await storage.login(msg["username"], msg["password"])
+    else:
+        await reply({"type": ERROR, "code": 401, "reason": "log in first"})
+        return None
 
-    # The server decides who the sender is (from the login), so nobody can
-    # pretend to be someone else by writing a fake "from".
-    deliver = {"type": DELIVER, "uuid": msg["uuid"], "msg_id": msg_id,
-               "conv_id": msg["conv_id"], "from": sender, "to": msg["to"],
+    if result["status"] != "ok":
+        await reply({"type": ERROR, "code": 401, "reason": result["message"]})
+        return None
+
+    user = {"user_id": result["user_id"], "username": result["username"]}
+    await reply({"type": LOGIN_OK, "user_id": user["user_id"],
+                 "username": user["username"]})
+    return user
+
+
+async def send_missed_messages(user, reply):
+    """Offline sync: send everything this user has not confirmed yet."""
+    missed = await storage.undelivered_for(user["user_id"], user["username"])
+    for msg in missed:
+        await reply(msg)
+    if missed:
+        print("  sent", len(missed), "missed message(s) to", user["username"])
+
+
+async def handle_send(user, msg, protocol, reply):
+    """A logged-in user sent a chat message."""
+    if msg["to"] == "":
+        await reply({"type": ERROR, "code": 400,
+                     "reason": "group messages are not supported yet"})
+        return
+    if msg["to"] == user["username"]:
+        await reply({"type": ERROR, "code": 400,
+                     "reason": "you cannot message yourself"})
+        return
+
+    # 1. Find the receiver and their one-to-one conversation.
+    receiver_id = await storage.user_id_of(msg["to"])
+    if receiver_id is None:
+        await reply({"type": ERROR, "code": 404, "reason": "no user " + msg["to"]})
+        return
+    conv_id = await storage.dm_conversation(user["user_id"], receiver_id)
+
+    # 2. SAVE FIRST. From here on the message cannot be lost.
+    saved = await storage.save_message(msg["uuid"], conv_id, user["user_id"],
+                                       protocol.NAME, msg["content"])
+
+    # 3. Tell the sender "stored safely" (also for a duplicate, so it stops resending).
+    await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": saved["msg_id"]})
+
+    # 4. A re-sent copy of an old message is NOT delivered again.
+    if saved["duplicate"]:
+        print("  duplicate", msg["uuid"], "ignored")
+        return
+
+    # 5. Deliver now if the receiver is online. If not, it stays "undelivered"
+    #    in the DB and is sent when they log in (send_missed_messages).
+    deliver = {"type": DELIVER, "uuid": msg["uuid"], "msg_id": saved["msg_id"],
+               "conv_id": conv_id, "from": user["username"], "to": msg["to"],
                "content": msg["content"], "ts": msg["ts"]}
-
-    delivered = await manager.send_to(msg["to"], deliver)
-    if not delivered:
-        print("  ", msg["to"], "is offline (step 3 will store the message)")
-
-    # Tell the sender the server received the message.
-    await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": msg_id})
+    if not await manager.send_to(msg["to"], deliver):
+        print("  ", msg["to"], "is offline: message", saved["msg_id"], "kept for later")

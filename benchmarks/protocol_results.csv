@@ -1,0 +1,16 @@
+metric,case,json,ctp1
+size_bytes,short English,163,117
+size_bytes,normal English,216,170
+size_bytes,Arabic,248,203
+size_bytes,special chars,191,140
+size_bytes,long (1000 chars),1148,1104
+encode_decode_us,sample 1,11.56,13.78
+encode_decode_us,sample 2,11.85,12.47
+encode_decode_us,sample 3,11.72,16.56
+encode_decode_us,sample 4,13.63,13.29
+encode_decode_us,sample 5,14.89,14.05
+encode_decode_us,sample 6,10.37,13.59
+encode_decode_us,sample 7,11.87,13.38
+encode_decode_us,sample 8,12.51,17.13
+encode_decode_us,sample 9,11.04,18.06
+encode_decode_us,sample 10,10.82,13.33

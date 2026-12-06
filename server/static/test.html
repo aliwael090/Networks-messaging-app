@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- test.html - a temporary test page (Student 2). Student 4 will build the real chat page. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server test</title>
+  <style>
+    body { font-family: sans-serif; margin: 16px; }
+    #log { border: 1px solid #ccc; height: 300px; overflow-y: auto; padding: 8px; margin-bottom: 8px; }
+    input { width: 70%; font-size: 16px; }
+    button { font-size: 16px; }
+  </style>
+</head>
+<body>
+  <h3>Server test</h3>
+  <p id="status">Connecting...</p>
+  <div id="log"></div>
+  <input id="box" placeholder="Type a message">
+  <button onclick="sendMessage()">Send</button>
+
+  <script>
+    // Connect to the same computer that served this page, on the /ws path.
+    const ws = new WebSocket("ws://" + location.host + "/ws");
+
+    ws.onopen = () => document.getElementById("status").textContent = "Connected";
+    ws.onclose = () => document.getElementById("status").textContent = "Disconnected";
+
+    // When the server sends us a message, add it to the log.
+    ws.onmessage = (event) => {
+      const line = document.createElement("div");
+      line.textContent = event.data;
+      document.getElementById("log").appendChild(line);
+    };
+
+    function sendMessage() {
+      const box = document.getElementById("box");
+      ws.send(box.value);
+      box.value = "";
+    }
+  </script>
+</body>
+</html>

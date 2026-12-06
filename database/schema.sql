@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS users (
     user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL,
+    username TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL
 );
 
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS conversation_members (
 
 CREATE TABLE IF NOT EXISTS messages (
     msg_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    client_msg_uuid TEXT NOT NULL,
+    client_msg_uuid TEXT NOT NULL UNIQUE,
     conv_id INTEGER NOT NULL,
     sender_id INTEGER NOT NULL,
     protocol_used TEXT NOT NULL,

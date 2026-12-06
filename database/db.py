@@ -1,7 +1,32 @@
+import hashlib
+import hmac
+import os
 import sqlite3
 
-DB_PATH = "database/chat.db"
-SCHEMA_PATH = "database/schema.sql"
+# Paths are built from this file's folder, so the database works no matter
+# which folder the server is started from.
+HERE = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(HERE, "chat.db")
+SCHEMA_PATH = os.path.join(HERE, "schema.sql")
+
+# Password hashing settings (PBKDF2 with SHA-256 and a random salt per user).
+HASH_ITERATIONS = 100_000
+
+
+def hash_password(password):
+    """Return 'salt$hash' (both in hex). The plain password is never stored."""
+    salt = os.urandom(16)  # a new random salt for every user
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, HASH_ITERATIONS)
+    return salt.hex() + "$" + digest.hex()
+
+
+def check_password(password, stored):
+    """Hash the typed password with the stored salt and compare."""
+    salt_hex, digest_hex = stored.split("$")
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"),
+                                 bytes.fromhex(salt_hex), HASH_ITERATIONS)
+    # compare_digest takes the same time whether the passwords match or not
+    return hmac.compare_digest(digest.hex(), digest_hex)
 
 def init_db():
     conn = sqlite3.connect(DB_PATH)
@@ -22,7 +47,7 @@ def register_user(username, password):
         conn.close()
         return {"status": "error", "message": "Username already exists"}
 
-    cursor.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, password))
+    cursor.execute("INSERT INTO users (username, password) VALUES (?, ?)", (username, hash_password(password)))
     user_id = cursor.lastrowid
     conn.commit()
     conn.close()
@@ -31,10 +56,10 @@ def register_user(username, password):
 def login_user(username, password):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute("SELECT user_id, username FROM users WHERE username = ? AND password = ?", (username, password))
+    cursor.execute("SELECT user_id, username, password FROM users WHERE username = ?", (username,))
     row = cursor.fetchone()
     conn.close()
-    if row is not None:
+    if row is not None and check_password(password, row[2]):
         return {"status": "ok", "user_id": row[0], "username": row[1]}
     return {"status": "error", "message": "Invalid username or password"}
 

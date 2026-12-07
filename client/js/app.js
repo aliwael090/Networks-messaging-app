@@ -15,7 +15,7 @@
 
 import { Connection } from "./connection.js";
 import { ChatStore } from "./store.js";
-import { loadProtocol } from "./protocol.js";
+import { loadProtocol, protocolFromUrl } from "./protocol.js";
 import * as ui from "./ui.js";
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +27,15 @@ let openChat = null;   // the chat on screen, or null when the list is shown
 // ------------------------------------------------------------- start up
 
 async function main() {
-  const protocol = await loadProtocol("json");
+  // The protocol comes from the address (?proto=text), JSON by default.
+  let protocol;
+  try {
+    protocol = await loadProtocol(protocolFromUrl());
+  } catch (error) {
+    ui.toast(error.message + " - using JSON");
+    protocol = await loadProtocol("json");
+  }
+  showProtocol(protocol.name);
   connection = new Connection(protocol, {
     onStatus: ui.setStatus,
     onLoggedIn: handleLoggedIn,
@@ -133,6 +141,40 @@ function bindButtons() {
   });
 
   $("back-btn").addEventListener("click", showList);
+
+  for (const select of document.querySelectorAll(".proto-select")) {
+    select.addEventListener("change", () => switchProtocol(select.value));
+  }
+}
+
+// ------------------------------------------------------- protocol switch
+
+/**
+ * Switch between JSON and CTP/1 without reloading the page: load the other
+ * encoder, then reconnect with /ws?proto=<name>. The saved login is sent
+ * again automatically, so the chat simply continues on the new protocol.
+ * Messages still in the outbox are re-encoded with the new protocol.
+ */
+async function switchProtocol(name) {
+  if (name === connection.protocol.name) return;
+  try {
+    const protocol = await loadProtocol(name);
+    connection.setProtocol(protocol);
+    showProtocol(name);
+    // Keep it in the address, so a reload stays on the same protocol.
+    const url = new URL(location.href);
+    url.searchParams.set("proto", name);
+    history.replaceState(null, "", url);
+    ui.toast("Now using " + (name === "json" ? "JSON" : "CTP/1"));
+  } catch (error) {
+    ui.toast(error.message);
+    showProtocol(connection.protocol.name);   // put the dropdown back
+  }
+}
+
+/** Make every protocol dropdown show the protocol in use. */
+function showProtocol(name) {
+  for (const select of document.querySelectorAll(".proto-select")) select.value = name;
 }
 
 function submitLogin(type) {

@@ -61,6 +61,7 @@ input, textarea, select {
 .proto-picker { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #555; }
 
 /* chat list */
+.list-tools { padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; }
 #new-chat-form { padding: 10px; background: #fff; border-bottom: 1px solid #ddd; }
 #new-chat-form input { flex: 1; min-width: 0; }
 #chat-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }

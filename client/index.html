@@ -35,6 +35,13 @@
       <button id="login-btn" class="primary">Log in</button>
       <button id="register-btn">Register</button>
     </div>
+    <label class="proto-picker">
+      Protocol
+      <select class="proto-select">
+        <option value="json">JSON</option>
+        <option value="text">CTP/1 (text)</option>
+      </select>
+    </label>
     <p id="login-error" class="error"></p>
   </main>
 
@@ -44,6 +51,15 @@
       <input id="new-chat-name" placeholder="Start a chat with (username)" autocapitalize="off">
       <button class="primary">Open</button>
     </form>
+    <div class="list-tools">
+      <label class="proto-picker">
+        Protocol
+        <select class="proto-select">
+          <option value="json">JSON</option>
+          <option value="text">CTP/1 (text)</option>
+        </select>
+      </label>
+    </div>
     <ul id="chat-list"></ul>
     <p id="list-empty" class="muted">No chats yet. Type a username above to start one.</p>
   </main>

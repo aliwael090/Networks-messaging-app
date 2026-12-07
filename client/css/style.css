@@ -85,6 +85,14 @@ input, textarea, select {
   background: #2b5797; color: #fff; font-size: 13px; text-align: center;
 }
 
+/* latency test panel (?bench=1) */
+#bench-panel { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: #fff8e1; border-bottom: 1px solid #ddd; }
+#bench-panel .row input { flex: 1; min-width: 0; }
+#bench-panel label { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+#bench-panel label input { width: 100%; }
+#bench-out { margin: 0; white-space: pre-wrap; font-size: 13px; }
+#bench-csv { font-family: monospace; font-size: 12px; }
+
 /* one chat */
 #messages {
   flex: 1;

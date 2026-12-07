@@ -23,6 +23,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from protocols import json_protocol, text_protocol
 from protocols.message_types import (REGISTER, LOGIN, LOGIN_OK, SEND, DELIVER,
@@ -42,6 +43,7 @@ async def lifespan(app):
 app = FastAPI(lifespan=lifespan)
 
 HERE = Path(__file__).parent
+CLIENT_DIR = HERE.parent / "client"   # Student 4's chat page
 
 # The two application-layer protocols (Mahmoud's code), chosen by ?proto=...
 PROTOCOLS = {json_protocol.NAME: json_protocol, text_protocol.NAME: text_protocol}
@@ -51,9 +53,9 @@ metrics = Metrics()
 manager = ConnectionManager(metrics)
 
 
-@app.get("/")
-async def home():
-    """When a phone opens the address, send it the test page."""
+@app.get("/test")
+async def test_page():
+    """Anas's small test page (the real chat page is served at /)."""
     return FileResponse(HERE / "static" / "test.html")
 
 
@@ -206,3 +208,20 @@ async def handle_send(user, msg, protocol, reply):
 
     # 5. Tell the sender "stored safely".
     await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": saved["msg_id"]})
+
+
+class NoCacheStaticFiles(StaticFiles):
+    """Serves files, but tells phones to always check for a newer version,
+    so a phone never keeps running an old copy of the chat page."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+# Student 4's chat page: http://<laptop-ip>:8000/ serves client/index.html,
+# and its css/ and js/ files. Mounted LAST, so /ws, /metrics and /test above
+# are matched first; anything else is looked up in the client/ folder.
+if CLIENT_DIR.is_dir():
+    app.mount("/", NoCacheStaticFiles(directory=CLIENT_DIR, html=True), name="client")

@@ -184,16 +184,18 @@ async def handle_send(user, msg, protocol, reply):
     saved = await storage.save_message(msg["uuid"], conv_id, user["user_id"],
                                        protocol.NAME, msg["content"])
 
-    # 3. Tell the sender "stored safely" (also for a duplicate, so it stops resending).
-    await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": saved["msg_id"]})
-
-    # 4. A re-sent copy of an old message is NOT delivered again.
+    # 3. A re-sent copy of an old message is NOT delivered again.
+    #    Just tell the sender "stored safely" so it stops resending.
     if saved["duplicate"]:
         print("  duplicate", msg["uuid"], "ignored")
+        await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": saved["msg_id"]})
         return
 
-    # 5. Deliver now if the receiver is online. If not, it stays "undelivered"
+    # 4. Deliver now if the receiver is online. If not, it stays "undelivered"
     #    in the DB and is sent when they log in (send_missed_messages).
+    #    This happens BEFORE the ACK below: if the sender's socket dies while we
+    #    ACK it, the receiver must already have the message, because the
+    #    sender's re-sent copy will be ignored as a duplicate.
     deliver = {"type": DELIVER, "uuid": msg["uuid"], "msg_id": saved["msg_id"],
                "conv_id": conv_id, "from": user["username"], "to": msg["to"],
                "content": msg["content"], "ts": msg["ts"]}
@@ -201,3 +203,6 @@ async def handle_send(user, msg, protocol, reply):
     if not await manager.send_to(msg["to"], deliver):
         metrics.delivery_cancelled(saved["msg_id"], msg["to"])
         print("  ", msg["to"], "is offline: message", saved["msg_id"], "kept for later")
+
+    # 5. Tell the sender "stored safely".
+    await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": saved["msg_id"]})

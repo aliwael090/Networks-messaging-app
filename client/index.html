@@ -60,6 +60,21 @@
         </select>
       </label>
     </div>
+    <!-- Latency test for the report, only shown with ?bench=1 (see js/bench.js) -->
+    <section id="bench-panel" class="hidden">
+      <b>Latency test</b>
+      <div class="row">
+        <input id="bench-to" placeholder="Send to (username)" autocapitalize="off">
+        <input id="bench-label" placeholder="Label, e.g. near" autocapitalize="off">
+      </div>
+      <div class="row">
+        <label>Messages <input id="bench-count" type="number" value="30" min="1"></label>
+        <label>Gap ms <input id="bench-gap" type="number" value="300" min="0"></label>
+      </div>
+      <button id="bench-start" class="primary">Start</button>
+      <pre id="bench-out"></pre>
+      <textarea id="bench-csv" class="hidden" rows="5" readonly></textarea>
+    </section>
     <ul id="chat-list"></ul>
     <p id="list-empty" class="muted">No chats yet. Type a username above to start one.</p>
   </main>

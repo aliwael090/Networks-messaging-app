@@ -17,6 +17,7 @@ import { Connection } from "./connection.js";
 import { ChatStore } from "./store.js";
 import { loadProtocol, protocolFromUrl } from "./protocol.js";
 import * as ui from "./ui.js";
+import { initBench, benchOnAck } from "./bench.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -43,6 +44,7 @@ async function main() {
     onMessage: handleMessage,
   });
   bindButtons();
+  initBench(sendText);   // latency test panel, only with ?bench=1
   ui.showScreen("login-screen");
   connection.start();
 }
@@ -78,6 +80,7 @@ function handleMessage(msg) {
     case "ACK":
       // The server stored one of my messages: ⏳ becomes ✓.
       store.confirmOwn(msg.uuid, msg.msg_id);
+      benchOnAck(msg.uuid);
       refresh();
       break;
     case "ERROR":
@@ -192,24 +195,33 @@ function sendCurrentMessage() {
   const box = $("message-box");
   const content = box.value;          // exactly as typed: never trimmed
   if (content.length === 0 || openChat === null) return;
+  sendToChat(openChat, content);
+  box.value = "";
+  box.focus();
+  ui.scrollChatToBottom();
+}
 
-  const isGroup = openChat.kind === "group";
+/** Send `content` to a one-to-one chat by username. Returns the message uuid. */
+function sendText(username, content) {
+  return sendToChat(store.openDm(username), content);
+}
+
+/** Build the SEND, show it with ⏳, and hand it to the connection's outbox. */
+function sendToChat(chat, content) {
+  const isGroup = chat.kind === "group";
   const send = {
     type: "SEND",
     uuid: makeId(),
-    conv_id: isGroup ? openChat.convId : 0,   // 0 = server finds the 1-to-1 chat
-    from: store.me,                            // server overwrites it anyway
-    to: isGroup ? "" : openChat.title,         // "" = group message
+    conv_id: isGroup ? chat.convId : 0,   // 0 = server finds the 1-to-1 chat
+    from: store.me,                        // server overwrites it anyway
+    to: isGroup ? "" : chat.title,         // "" = group message
     content,
     ts: Date.now() / 1000,
   };
-
-  store.addOwn(send, openChat);   // show it now with ⏳
-  connection.send(send);          // kept in the outbox until the server ACKs
-  box.value = "";
-  box.focus();
+  store.addOwn(send, chat);   // show it now with ⏳
+  connection.send(send);      // kept in the outbox until the server ACKs
   refresh();
-  ui.scrollChatToBottom();
+  return send.uuid;
 }
 
 // ------------------------------------------------------------ navigation

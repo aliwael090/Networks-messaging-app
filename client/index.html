@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<!--
+  index.html - the mobile chat page (Student 4: Omar).
+
+  The page has 3 screens, and only one is visible at a time:
+    1. #login-screen : register or log in
+    2. #list-screen  : all my chats (one per person / group)
+    3. #chat-screen  : the messages of one chat
+  All the logic lives in js/ (see js/app.js for how the parts fit together).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Chat</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Top bar: always visible. Shows who I am and if the server is reachable. -->
+  <header id="topbar">
+    <button id="back-btn" class="icon-btn hidden" aria-label="Back">&#8592;</button>
+    <div id="title">Chat</div>
+    <div id="status" class="status offline" title="Connection status">
+      <span class="dot"></span><span id="status-text">Offline</span>
+    </div>
+  </header>
+
+  <!-- 1. Login / register -->
+  <main id="login-screen" class="screen">
+    <h2>Welcome</h2>
+    <input id="username" placeholder="Username" autocomplete="username" autocapitalize="off">
+    <input id="password" placeholder="Password" type="password" autocomplete="current-password">
+    <div class="row">
+      <button id="login-btn" class="primary">Log in</button>
+      <button id="register-btn">Register</button>
+    </div>
+    <label class="proto-picker">
+      Protocol
+      <select class="proto-select">
+        <option value="json">JSON</option>
+        <option value="text">CTP/1 (text)</option>
+      </select>
+    </label>
+    <p id="login-error" class="error"></p>
+  </main>
+
+  <!-- 2. Chat list -->
+  <main id="list-screen" class="screen hidden">
+    <form id="new-chat-form" class="row">
+      <input id="new-chat-name" placeholder="Start a chat with (username)" autocapitalize="off">
+      <button class="primary">Open</button>
+    </form>
+    <div class="list-tools">
+      <label class="proto-picker">
+        Protocol
+        <select class="proto-select">
+          <option value="json">JSON</option>
+          <option value="text">CTP/1 (text)</option>
+        </select>
+      </label>
+    </div>
+    <ul id="chat-list"></ul>
+    <p id="list-empty" class="muted">No chats yet. Type a username above to start one.</p>
+  </main>
+
+  <!-- 3. One chat -->
+  <main id="chat-screen" class="screen hidden">
+    <div id="messages"></div>
+    <form id="send-form">
+      <!-- A textarea (not an input) so multi-line messages can be typed. -->
+      <textarea id="message-box" rows="1" placeholder="Message"></textarea>
+      <button class="primary">Send</button>
+    </form>
+  </main>
+
+  <!-- Small pop-up for errors coming from the server (e.g. "no user bob"). -->
+  <div id="toast" class="hidden"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

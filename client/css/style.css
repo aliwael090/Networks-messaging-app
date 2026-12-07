@@ -1,0 +1,125 @@
+/* style.css - mobile-first styles for the chat page (Student 4: Omar). */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #f2f3f5;
+  color: #1c1e21;
+}
+
+body { display: flex; flex-direction: column; }
+
+/* 16px stops iPhones from zooming in when an input is tapped. */
+input, textarea, select, button { font: inherit; font-size: 16px; }
+
+.hidden { display: none !important; }
+.muted { color: #777; text-align: center; }
+.error { color: #c62828; min-height: 1.2em; }
+.row { display: flex; gap: 8px; }
+
+/* ---------- top bar ---------- */
+#topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #2b5797;
+  color: #fff;
+}
+#title { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icon-btn { background: none; border: none; color: inherit; font-size: 22px; padding: 0 6px; }
+
+.status { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.status .dot { width: 10px; height: 10px; border-radius: 50%; background: #e53935; }
+.status.online .dot { background: #43a047; }
+.status.connecting .dot { background: #fbc02d; }
+
+/* ---------- screens ---------- */
+.screen { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+button {
+  padding: 10px 14px;
+  border: 1px solid #c5c9d0;
+  border-radius: 8px;
+  background: #fff;
+}
+button.primary { background: #2b5797; border-color: #2b5797; color: #fff; }
+
+input, textarea, select {
+  padding: 10px;
+  border: 1px solid #c5c9d0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* login */
+#login-screen { padding: 24px 16px; gap: 10px; max-width: 420px; width: 100%; margin: 0 auto; }
+#login-screen .row button { flex: 1; }
+.proto-picker { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #555; }
+
+/* chat list */
+#new-chat-form { padding: 10px; background: #fff; border-bottom: 1px solid #ddd; }
+#new-chat-form input { flex: 1; min-width: 0; }
+#chat-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+#chat-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  background: #fff;
+  border-bottom: 1px solid #eee;
+  cursor: pointer;
+}
+#chat-list .name { font-weight: 600; }
+#chat-list .preview {
+  color: #666; font-size: 14px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#chat-list .text { flex: 1; min-width: 0; }
+.badge {
+  min-width: 22px; padding: 2px 7px; border-radius: 11px;
+  background: #2b5797; color: #fff; font-size: 13px; text-align: center;
+}
+
+/* one chat */
+#messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.msg {
+  max-width: 80%;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff;
+  align-self: flex-start;
+  /* Keep line breaks and spaces exactly as typed (the TA tests this). */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;   /* Arabic lines read right-to-left on their own */
+}
+.msg.mine { align-self: flex-end; background: #d7e6fb; }
+.msg .meta { display: block; margin-top: 3px; font-size: 11px; color: #777; text-align: right; }
+.msg .sender { display: block; font-size: 12px; font-weight: 600; color: #2b5797; }
+
+#send-form {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  background: #fff;
+  border-top: 1px solid #ddd;
+}
+#message-box { flex: 1; resize: none; max-height: 120px; }
+
+/* toast */
+#toast {
+  position: fixed; left: 50%; bottom: 80px; transform: translateX(-50%);
+  max-width: 90%; padding: 10px 14px; border-radius: 8px;
+  background: #333; color: #fff; font-size: 14px;
+}

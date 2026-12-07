@@ -15,6 +15,8 @@ detected as gone within about PING_INTERVAL + PING_TIMEOUT + 2 * CLOSE_TIMEOUT
 = 3 + 3 + 2 = 8 seconds at most (the TA's limit is about 10 s).
 """
 
+import logging
+
 import uvicorn
 from uvicorn.protocols.websockets.websockets_impl import WebSocketProtocol
 
@@ -31,7 +33,16 @@ class FastCloseWebSocketProtocol(WebSocketProtocol):
         self.close_timeout = CLOSE_TIMEOUT   # the library default is 10 seconds
 
 
+class HideMetricsPolling(logging.Filter):
+    """The stats page asks for /metrics/data every second. Hide those log lines,
+    so the terminal only shows the interesting events (logins, disconnects...)."""
+
+    def filter(self, record):
+        return "/metrics/data" not in record.getMessage()
+
+
 if __name__ == "__main__":
+    logging.getLogger("uvicorn.access").addFilter(HideMetricsPolling())
     uvicorn.run(
         "server.main:app",
         host="0.0.0.0",          # accept connections from other devices (phones)

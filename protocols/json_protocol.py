@@ -7,7 +7,7 @@ Example on the wire:
 
 import json
 
-from protocols.message_types import validate
+from protocols.message_types import FIELDS, validate
 
 # The name the client uses to pick this protocol:  /ws?proto=json
 NAME = "json"
@@ -18,12 +18,19 @@ def encode(msg: dict) -> str:
     # 1. Never send a broken message: check it against the contract first.
     validate(msg)
 
-    # 2. Convert the dict to text.
+    # 2. Put the fields in the contract's order: "type" first, then FIELDS order.
+    #    The JavaScript twin (client/json_protocol.js) uses the same order,
+    #    so Python and JavaScript always send exactly the same bytes.
+    ordered = {"type": msg["type"]}
+    for name in FIELDS[msg["type"]]:
+        ordered[name] = msg[name]
+
+    # 3. Convert the dict to text.
     #    ensure_ascii=False -> Arabic stays as real letters, not \u0645 codes
     #                          (smaller and readable).
     #    separators=(",", ":") -> no extra spaces (smaller).
     #    json.dumps escapes quotes, backslashes, newlines and tabs for us.
-    return json.dumps(msg, ensure_ascii=False, separators=(",", ":"))
+    return json.dumps(ordered, ensure_ascii=False, separators=(",", ":"))
 
 
 def decode(raw: str) -> dict:

@@ -234,3 +234,31 @@ def get_user_groups(user_id):
         result.append({"conv_id": conv_id, "name": name,
                        "members": [m["username"] for m in members]})
     return result
+
+
+def get_user_conversations(user_id):
+    """Every conversation (one-to-one and group) the user is in, ordered by conv_id:
+    [{"conv_id": 3, "is_group": 0, "name": None, "members": ["ali", "anas"]}, ...]
+    Used to send a user's full history, e.g. when they log in on a second device."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT conversations.conv_id, conversations.is_group, conversations.conv_name "
+        "FROM conversations JOIN conversation_members "
+        "ON conversation_members.conv_id = conversations.conv_id "
+        "WHERE conversation_members.user_id = ? ORDER BY conversations.conv_id",
+        (user_id,))
+    convs = cursor.fetchall()
+
+    result = []
+    for conv_id, is_group, name in convs:
+        cursor.execute(
+            "SELECT users.username FROM conversation_members "
+            "JOIN users ON users.user_id = conversation_members.user_id "
+            "WHERE conversation_members.conv_id = ? ORDER BY conversation_members.rowid",
+            (conv_id,))
+        members = [row[0] for row in cursor.fetchall()]
+        result.append({"conv_id": conv_id, "is_group": is_group, "name": name,
+                       "members": members})
+    conn.close()
+    return result

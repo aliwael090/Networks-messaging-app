@@ -59,11 +59,28 @@ async def undelivered_for(user_id, username):
             "msg_id": row["msg_id"],
             "conv_id": row["conv_id"],
             "from": row["sender"],
-            "to": username,
+            # R11: a group message keeps to = "", so the page files it under
+            # the group and never in a one-to-one chat.
+            "to": "" if row["is_group"] else username,
             "content": row["content"],
             "ts": _to_timestamp(row["sent_at"]),
         })
     return messages
+
+
+async def create_group(name, member_ids):
+    """Create a group conversation. Returns its conv_id."""
+    return await asyncio.to_thread(db.create_group, name, member_ids)
+
+
+async def group_members(conv_id):
+    """[{"user_id", "username"}, ...], or None if conv_id is not a group."""
+    return await asyncio.to_thread(db.get_group_members, conv_id)
+
+
+async def user_groups(user_id):
+    """[{"conv_id", "name", "members": [usernames]}, ...] for every group the user is in."""
+    return await asyncio.to_thread(db.get_user_groups, user_id)
 
 
 async def mark_delivered(user_id, msg_id):

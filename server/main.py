@@ -1,12 +1,15 @@
 """
 main.py - the chat server (Student 2: Anas).
 
-STEP 5 version (database + heartbeat + live metrics page at /metrics):
+What it does:
 - A phone connects to /ws?proto=json (or ?proto=text for Mahmoud's CTP/1).
 - First message: REGISTER (new account) or LOGIN (existing account).
-- Right after login, the server sends every message the user missed while offline.
-- SEND: the server SAVES the message first, ACKs the sender, then delivers it.
+- Right after login, the server sends the user's groups, then every message
+  they missed while offline.
+- SEND: the server SAVES the message first, delivers it, then ACKs the sender.
 - When the receiver's phone ACKs a message, it is marked delivered in the DB.
+- Group chat (CREATE_GROUP, SEND with to = "") lives in server/groups.py.
+- Live statistics at /metrics, Omar's chat page at /, test page at /test.
 
 Guarantees:
 - No loss: a message is stored before anything else, and stays "undelivered"
@@ -27,8 +30,8 @@ from fastapi.staticfiles import StaticFiles
 
 from protocols import json_protocol, text_protocol
 from protocols.message_types import (REGISTER, LOGIN, LOGIN_OK, SEND, DELIVER,
-                                     ACK, ERROR)
-from server import storage
+                                     ACK, ERROR, CREATE_GROUP)
+from server import groups, storage
 from server.connection_manager import ConnectionManager
 from server.metrics import Metrics
 
@@ -110,12 +113,15 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
                     manager.add(user["username"], ws, protocol)
                     print(user["username"], "logged in using", protocol.NAME,
                           "| online:", manager.count())
+                    await groups.send_user_groups(user, reply)   # R7: groups first
                     await send_missed_messages(user, reply)
                 continue
 
             # 5. Logged in: handle the message by its type.
             if msg["type"] == SEND:
                 await handle_send(user, msg, protocol, reply)
+            elif msg["type"] == CREATE_GROUP:
+                await groups.handle_create_group(user, msg, reply, manager)
             elif msg["type"] == ACK:
                 metrics.delivery_confirmed(msg["msg_id"], user["username"])
                 await storage.mark_delivered(user["user_id"], msg["msg_id"])
@@ -137,6 +143,12 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
 async def handle_login(msg, reply):
     """Handle REGISTER or LOGIN. Returns the user dict, or None if it failed."""
     if msg["type"] == REGISTER:
+        # R1: group members are sent as "ali,anas,omar", so a comma in a
+        # username would break that list.
+        if "," in msg["username"]:
+            await reply({"type": ERROR, "code": 400,
+                         "reason": "username cannot contain a comma"})
+            return None
         result = await storage.register(msg["username"], msg["password"])
     elif msg["type"] == LOGIN:
         result = await storage.login(msg["username"], msg["password"])
@@ -167,8 +179,8 @@ async def handle_send(user, msg, protocol, reply):
     """A logged-in user sent a chat message."""
     metrics.message_received()
     if msg["to"] == "":
-        await reply({"type": ERROR, "code": 400,
-                     "reason": "group messages are not supported yet"})
+        # to = "" means a group message (Feature 2): see server/groups.py.
+        await groups.handle_group_send(user, msg, protocol, reply, manager, metrics)
         return
     if msg["to"] == user["username"]:
         await reply({"type": ERROR, "code": 400,

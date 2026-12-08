@@ -83,6 +83,23 @@ function handleMessage(msg) {
       benchOnAck(msg.uuid);
       refresh();
       break;
+    case "GROUP_CREATED": {
+      // Sent when a group is made, and again for every group at each login.
+      // Safe to receive twice: it just opens (or renames) the same chat.
+      const chat = store.addGroup(msg.conv_id, msg.name, msg.members);
+      const mine = pendingGroup !== null && msg.name === pendingGroup
+                   && chat.members[0] === store.me;   // the creator is listed first
+      if (mine) {
+        groupCreateDone();
+        $("group-name").value = "";
+        $("group-members").value = "";
+        $("new-group").open = false;
+        showChat(chat);        // open the group I just created
+      } else {
+        refresh();
+      }
+      break;
+    }
     case "ERROR":
       handleServerError(msg);
       break;
@@ -98,10 +115,20 @@ function handleMessage(msg) {
 function handleServerError(msg) {
   ui.toast("Error " + msg.code + ": " + msg.reason);
 
+  // A refused CREATE_GROUP (bad name, too few members, unknown member):
+  // let the user fix it and try again.
+  const groupProblem = msg.reason.includes("group name")
+    || msg.reason.includes("at least 3 members") || msg.code === 404;
+  if (pendingGroup !== null && groupProblem) groupCreateDone();
+
   let refused = null;   // which outbox messages this error is about
   const noUser = /^no user (.*)$/.exec(msg.reason);
+  const notMember = /^not a member of group (\d+)$/.exec(msg.reason);
   if (msg.code === 404 && noUser) refused = (m) => m.to === noUser[1];
-  else if (msg.reason.includes("group messages")) refused = (m) => m.to === "";
+  else if (msg.code === 403 && notMember) {
+    const convId = Number(notMember[1]);
+    refused = (m) => m.to === "" && m.conv_id === convId;
+  }
   else if (msg.reason.includes("message yourself")) refused = (m) => m.to === store.me;
   if (!refused) return;
 
@@ -128,6 +155,11 @@ function bindButtons() {
     if (name === store.me) { ui.toast("You cannot message yourself"); return; }
     $("new-chat-name").value = "";
     showChat(store.openDm(name));
+  });
+
+  $("new-group-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    createGroup();
   });
 
   $("send-form").addEventListener("submit", (event) => {
@@ -222,6 +254,39 @@ function sendToChat(chat, content) {
   connection.send(send);      // kept in the outbox until the server ACKs
   refresh();
   return send.uuid;
+}
+
+// ------------------------------------------------------------ group chat
+
+let pendingGroup = null;   // name of the group I asked to create, until the answer
+let groupTimer = null;
+
+/**
+ * Send CREATE_GROUP once. It goes through transmit(), NOT send(): the outbox
+ * is for SENDs (keyed by uuid, waiting for an ACK), and CREATE_GROUP has no
+ * uuid and gets no ACK. Its answer is GROUP_CREATED or an ERROR. The button
+ * stays disabled until then, so a double tap cannot create two groups.
+ */
+function createGroup() {
+  const name = $("group-name").value;
+  const members = $("group-members").value;
+  if (!name.trim()) { ui.toast("Enter a group name"); return; }
+  if (!members.trim()) { ui.toast("Enter the members, e.g. ali,omar"); return; }
+  if (!connection.loggedIn || !connection.transmit({ type: "CREATE_GROUP", name, members })) {
+    ui.toast("Not connected - try again in a moment");
+    return;
+  }
+  pendingGroup = name;
+  $("group-create-btn").disabled = true;
+  // No answer (connection dropped): let the user try again after 5 s.
+  groupTimer = setTimeout(groupCreateDone, 5000);
+}
+
+/** The CREATE_GROUP got its answer (or timed out): allow creating again. */
+function groupCreateDone() {
+  clearTimeout(groupTimer);
+  pendingGroup = null;
+  $("group-create-btn").disabled = false;
 }
 
 // ------------------------------------------------------------ navigation

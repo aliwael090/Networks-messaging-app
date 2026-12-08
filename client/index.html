@@ -51,6 +51,16 @@
       <input id="new-chat-name" placeholder="Start a chat with (username)" autocapitalize="off">
       <button class="primary">Open</button>
     </form>
+    <!-- New group (Feature 2, rules in docs/GROUP_CHAT.md). Tap to open. -->
+    <details id="new-group">
+      <summary>New group</summary>
+      <form id="new-group-form">
+        <input id="group-name" placeholder="Group name" maxlength="50">
+        <input id="group-members" placeholder="Members, e.g. ali,omar,mahmoud" autocapitalize="off">
+        <button id="group-create-btn" class="primary">Create group</button>
+        <p class="muted small">At least 3 people, you included. You are added automatically.</p>
+      </form>
+    </details>
     <div class="list-tools">
       <label class="proto-picker">
         Protocol

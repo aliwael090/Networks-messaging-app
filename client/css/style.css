@@ -64,6 +64,10 @@ input, textarea, select {
 .list-tools { padding: 8px 12px; background: #fff; border-bottom: 1px solid #ddd; }
 #new-chat-form { padding: 10px; background: #fff; border-bottom: 1px solid #ddd; }
 #new-chat-form input { flex: 1; min-width: 0; }
+#new-group { background: #fff; border-bottom: 1px solid #ddd; }
+#new-group summary { padding: 10px 12px; cursor: pointer; color: #2b5797; font-weight: 600; }
+#new-group-form { display: flex; flex-direction: column; gap: 8px; padding: 0 10px 10px; }
+#new-group-form .small { margin: 0; font-size: 13px; text-align: left; }
 #chat-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
 #chat-list li {
   display: flex;

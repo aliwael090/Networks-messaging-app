@@ -53,9 +53,21 @@ export class ChatStore {
     if (!this.chats.has(key)) {
       const chat = this.newChat(key, "group", name || "Group " + convId);
       chat.convId = convId;
+      chat.lastSeq = ++counter;   // a new group shows at the top of the list
       this.chats.set(key, chat);
+    } else if (name) {
+      // The group may already exist as "Group 7" (its first message arrived
+      // before its GROUP_CREATED): give it its real name now.
+      this.chats.get(key).title = name;
     }
     return this.chats.get(key);
+  }
+
+  /** GROUP_CREATED: "you are a member of this group" (at creation, and at every login). */
+  addGroup(convId, name, members) {
+    const chat = this.openGroup(convId, name);
+    chat.members = members.split(",");
+    return chat;
   }
 
   /** Which chat a DELIVER belongs to. */

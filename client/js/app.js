@@ -8,7 +8,8 @@
  * store.js  ui.js  <-- data (chat logs) and drawing (the screen)
  *
  * Message flow (see the team handoff):
- *   LOGIN/REGISTER -> LOGIN_OK -> server sends every missed message as DELIVER
+ *   LOGIN/REGISTER -> LOGIN_OK -> server sends my groups and every missed message
+ *   We then send HISTORY {conv_id: 0} -> server sends all old messages as DELIVER
  *   SEND -> server ACK (uuid, msg_id) = "stored safely"
  *   DELIVER -> we ACK it back (always, even a repeat), and show it once.
  */
@@ -54,6 +55,10 @@ async function main() {
 function handleLoggedIn(msg) {
   store.setMe(msg.username);
   ui.showLoginError("");
+  // Ask for the full history of all my chats (conv_id 0 = all). This is what
+  // makes a second device, or a reloaded page, show the old messages. The
+  // store skips every msg_id it already shows, so nothing appears twice.
+  connection.transmit({ type: "HISTORY", conv_id: 0 });
   // First login: go to the chat list. A re-login after a reconnect keeps
   // whatever screen the user was on.
   if (!$("login-screen").classList.contains("hidden")) showList();

@@ -78,8 +78,8 @@ async def send_user_groups(user, reply):
                      "name": group["name"], "members": ",".join(group["members"])})
 
 
-async def handle_group_send(user, msg, protocol, reply, manager, metrics):
-    """SEND with to = "" and conv_id = the group (R8-R10)."""
+async def handle_group_send(user, msg, protocol, reply, manager, metrics, ws):
+    """SEND with to = "" and conv_id = the group (R8-R10). ws = the sender's socket."""
     conv_id = msg["conv_id"]
 
     # R9: conv_id must be a group, and the sender must be in it.
@@ -118,6 +118,8 @@ async def handle_group_send(user, msg, protocol, reply, manager, metrics):
     if offline:
         print("   group", conv_id, "message", saved["msg_id"], "kept for",
               ", ".join(offline))
+    # The sender's OTHER devices show it too.
+    await manager.send_to(user["username"], deliver, exclude=ws)
 
     # 4. Tell the sender "stored safely".
     await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": saved["msg_id"]})

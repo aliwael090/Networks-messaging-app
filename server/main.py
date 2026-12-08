@@ -8,6 +8,7 @@ What it does:
   they missed while offline.
 - SEND: the server SAVES the message first, delivers it, then ACKs the sender.
 - When the receiver's phone ACKs a message, it is marked delivered in the DB.
+- HISTORY: sends every stored message of the user's chats (second device).
 - Group chat (CREATE_GROUP, SEND with to = "") lives in server/groups.py.
 - Live statistics at /metrics, Omar's chat page at /, test page at /test.
 
@@ -30,7 +31,7 @@ from fastapi.staticfiles import StaticFiles
 
 from protocols import json_protocol, text_protocol
 from protocols.message_types import (REGISTER, LOGIN, LOGIN_OK, SEND, DELIVER,
-                                     ACK, ERROR, CREATE_GROUP)
+                                     ACK, ERROR, CREATE_GROUP, HISTORY)
 from server import groups, storage
 from server.connection_manager import ConnectionManager
 from server.metrics import Metrics
@@ -119,7 +120,9 @@ async def websocket_endpoint(ws: WebSocket, proto: str = "json"):
 
             # 5. Logged in: handle the message by its type.
             if msg["type"] == SEND:
-                await handle_send(user, msg, protocol, reply)
+                await handle_send(user, msg, protocol, reply, ws)
+            elif msg["type"] == HISTORY:
+                await handle_history(user, msg, reply)
             elif msg["type"] == CREATE_GROUP:
                 await groups.handle_create_group(user, msg, reply, manager)
             elif msg["type"] == ACK:
@@ -175,12 +178,26 @@ async def send_missed_messages(user, reply):
         print("  sent", len(missed), "missed message(s) to", user["username"])
 
 
-async def handle_send(user, msg, protocol, reply):
-    """A logged-in user sent a chat message."""
+async def handle_history(user, msg, reply):
+    """HISTORY {conv_id}: send every stored message of the user's chats again
+    (conv_id = 0 means all chats). This is how a second device, or a reloaded
+    page, gets the full history. The page skips msg_ids it already shows."""
+    history = await storage.history_for(user["user_id"], user["username"], msg["conv_id"])
+    if history is None:
+        await reply({"type": ERROR, "code": 403,
+                     "reason": "not a member of conversation " + str(msg["conv_id"])})
+        return
+    for message in history:
+        await reply(message)
+    print("  sent history:", len(history), "message(s) to", user["username"])
+
+
+async def handle_send(user, msg, protocol, reply, ws):
+    """A logged-in user sent a chat message (ws = the sender's own socket)."""
     metrics.message_received()
     if msg["to"] == "":
         # to = "" means a group message (Feature 2): see server/groups.py.
-        await groups.handle_group_send(user, msg, protocol, reply, manager, metrics)
+        await groups.handle_group_send(user, msg, protocol, reply, manager, metrics, ws)
         return
     if msg["to"] == user["username"]:
         await reply({"type": ERROR, "code": 400,
@@ -217,6 +234,8 @@ async def handle_send(user, msg, protocol, reply):
     if not await manager.send_to(msg["to"], deliver):
         metrics.delivery_cancelled(saved["msg_id"], msg["to"])
         print("  ", msg["to"], "is offline: message", saved["msg_id"], "kept for later")
+    # The sender's OTHER devices (e.g. a second phone) show it too.
+    await manager.send_to(user["username"], deliver, exclude=ws)
 
     # 5. Tell the sender "stored safely".
     await reply({"type": ACK, "uuid": msg["uuid"], "msg_id": saved["msg_id"]})

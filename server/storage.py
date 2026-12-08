@@ -83,6 +83,41 @@ async def user_groups(user_id):
     return await asyncio.to_thread(db.get_user_groups, user_id)
 
 
+async def history_for(user_id, username, conv_id):
+    """Every message of the user's conversations, as DELIVER dicts in msg_id order.
+    conv_id = 0 means ALL of the user's conversations, otherwise just that one.
+    Returns None if the user is not in that conversation."""
+    convs = await asyncio.to_thread(db.get_user_conversations, user_id)
+    if conv_id != 0:
+        convs = [c for c in convs if c["conv_id"] == conv_id]
+        if not convs:
+            return None
+
+    messages = []
+    for conv in convs:
+        rows = await asyncio.to_thread(db.get_chat_history, conv["conv_id"])
+        for row in rows:
+            if conv["is_group"]:
+                to = ""                                   # group message
+            elif row["sender"] == username:               # I sent it: to = the other member
+                others = [m for m in conv["members"] if m != username]
+                to = others[0] if others else username
+            else:                                          # someone sent it to me
+                to = username
+            messages.append({
+                "type": "DELIVER",
+                "uuid": row["client_msg_uuid"],
+                "msg_id": row["msg_id"],
+                "conv_id": conv["conv_id"],
+                "from": row["sender"],
+                "to": to,
+                "content": row["content"],
+                "ts": _to_timestamp(row["sent_at"]),
+            })
+    messages.sort(key=lambda m: m["msg_id"])
+    return messages
+
+
 async def mark_delivered(user_id, msg_id):
     """The phone confirmed (ACK) it received msg_id: stop re-sending it."""
     await asyncio.to_thread(db.mark_messages_delivered, user_id, [msg_id])

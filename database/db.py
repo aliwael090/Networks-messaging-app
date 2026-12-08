@@ -127,7 +127,8 @@ def save_message(client_msg_uuid, conv_id, sender_id, protocol_used, content):
 def get_undelivered_messages(user_id):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
-    cursor.execute("SELECT msg_id FROM message_status WHERE recipient_id = ? AND is_delivered = 0", (user_id,))
+    # ORDER BY msg_id: missed messages are sent back in the order they were saved.
+    cursor.execute("SELECT msg_id FROM message_status WHERE recipient_id = ? AND is_delivered = 0 ORDER BY msg_id", (user_id,))
     pending = cursor.fetchall()
 
     results = []
@@ -136,6 +137,8 @@ def get_undelivered_messages(user_id):
         msg = cursor.fetchone()
         cursor.execute("SELECT username FROM users WHERE user_id = ?", (msg[3],))
         sender = cursor.fetchone()
+        cursor.execute("SELECT is_group FROM conversations WHERE conv_id = ?", (msg[2],))
+        is_group = cursor.fetchone()[0]
         results.append({
             "msg_id": msg[0],
             "client_msg_uuid": msg[1],
@@ -143,7 +146,8 @@ def get_undelivered_messages(user_id):
             "sender": sender[0],
             "protocol_used": msg[4],
             "content": msg[5],
-            "sent_at": msg[6]
+            "sent_at": msg[6],
+            "is_group": is_group   # 1 = group message, 0 = one-to-one
         })
     conn.close()
     return results
@@ -187,3 +191,46 @@ def get_user_id(username):
     if row is None:
         return None
     return row[0]
+
+
+def get_group_members(conv_id):
+    """Members of a group as [{"user_id": 1, "username": "ali"}, ...],
+    in the order they were added. Returns None if conv_id is not a group."""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT is_group FROM conversations WHERE conv_id = ?", (conv_id,))
+    row = cursor.fetchone()
+    if row is None or row[0] != 1:
+        conn.close()
+        return None
+    # rowid = the order the rows were inserted, i.e. the order members were added
+    cursor.execute(
+        "SELECT users.user_id, users.username FROM conversation_members "
+        "JOIN users ON users.user_id = conversation_members.user_id "
+        "WHERE conversation_members.conv_id = ? ORDER BY conversation_members.rowid",
+        (conv_id,))
+    members = [{"user_id": r[0], "username": r[1]} for r in cursor.fetchall()]
+    conn.close()
+    return members
+
+
+def get_user_groups(user_id):
+    """Every group the user is in, ordered by conv_id:
+    [{"conv_id": 7, "name": "Team", "members": ["ali", "anas", "omar"]}, ...]"""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT conversations.conv_id, conversations.conv_name FROM conversations "
+        "JOIN conversation_members ON conversation_members.conv_id = conversations.conv_id "
+        "WHERE conversations.is_group = 1 AND conversation_members.user_id = ? "
+        "ORDER BY conversations.conv_id",
+        (user_id,))
+    groups = cursor.fetchall()
+    conn.close()
+
+    result = []
+    for conv_id, name in groups:
+        members = get_group_members(conv_id)
+        result.append({"conv_id": conv_id, "name": name,
+                       "members": [m["username"] for m in members]})
+    return result

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!--
+  index.html - the mobile chat page (Student 4: Omar).
+
+  The page has 3 screens, and only one is visible at a time:
+    1. #login-screen : register or log in
+    2. #list-screen  : all my chats (one per person / group)
+    3. #chat-screen  : the messages of one chat
+  All the logic lives in js/ (see js/app.js for how the parts fit together).
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Chat</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- Top bar: always visible. Shows who I am and if the server is reachable. -->
+  <header id="topbar">
+    <button id="back-btn" class="icon-btn hidden" aria-label="Back">&#8592;</button>
+    <div id="title">Chat</div>
+    <div id="status" class="status offline" title="Connection status">
+      <span class="dot"></span><span id="status-text">Offline</span>
+    </div>
+  </header>
+
+  <!-- 1. Login / register -->
+  <main id="login-screen" class="screen">
+    <h2>Welcome</h2>
+    <input id="username" placeholder="Username" autocomplete="username" autocapitalize="off">
+    <input id="password" placeholder="Password" type="password" autocomplete="current-password">
+    <div class="row">
+      <button id="login-btn" class="primary">Log in</button>
+      <button id="register-btn">Register</button>
+    </div>
+    <label class="proto-picker">
+      Protocol
+      <select class="proto-select">
+        <option value="json">JSON</option>
+        <option value="text">CTP/1 (text)</option>
+      </select>
+    </label>
+    <p id="login-error" class="error"></p>
+  </main>
+
+  <!-- 2. Chat list -->
+  <main id="list-screen" class="screen hidden">
+    <form id="new-chat-form" class="row">
+      <input id="new-chat-name" placeholder="Start a chat with (username)" autocapitalize="off">
+      <button class="primary">Open</button>
+    </form>
+    <!-- New group (Feature 2, rules in docs/GROUP_CHAT.md). Tap to open. -->
+    <details id="new-group">
+      <summary>New group</summary>
+      <form id="new-group-form">
+        <input id="group-name" placeholder="Group name" maxlength="50">
+        <input id="group-members" placeholder="Members, e.g. ali,omar,mahmoud" autocapitalize="off">
+        <button id="group-create-btn" class="primary">Create group</button>
+        <p class="muted small">At least 3 people, you included. You are added automatically.</p>
+      </form>
+    </details>
+    <div class="list-tools">
+      <label class="proto-picker">
+        Protocol
+        <select class="proto-select">
+          <option value="json">JSON</option>
+          <option value="text">CTP/1 (text)</option>
+        </select>
+      </label>
+    </div>
+    <!-- Latency test for the report, only shown with ?bench=1 (see js/bench.js) -->
+    <section id="bench-panel" class="hidden">
+      <b>Latency test</b>
+      <div class="row">
+        <input id="bench-to" placeholder="Send to (username)" autocapitalize="off">
+        <input id="bench-label" placeholder="Label, e.g. near" autocapitalize="off">
+      </div>
+      <div class="row">
+        <label>Messages <input id="bench-count" type="number" value="30" min="1"></label>
+        <label>Gap ms <input id="bench-gap" type="number" value="300" min="0"></label>
+      </div>
+      <button id="bench-start" class="primary">Start</button>
+      <pre id="bench-out"></pre>
+      <textarea id="bench-csv" class="hidden" rows="5" readonly></textarea>
+    </section>
+    <ul id="chat-list"></ul>
+    <p id="list-empty" class="muted">No chats yet. Type a username above to start one.</p>
+  </main>
+
+  <!-- 3. One chat -->
+  <main id="chat-screen" class="screen hidden">
+    <div id="messages"></div>
+    <form id="send-form">
+      <!-- A textarea (not an input) so multi-line messages can be typed. -->
+      <textarea id="message-box" rows="1" placeholder="Message"></textarea>
+      <button class="primary">Send</button>
+    </form>
+  </main>
+
+  <!-- Small pop-up for errors coming from the server (e.g. "no user bob"). -->
+  <div id="toast" class="hidden"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

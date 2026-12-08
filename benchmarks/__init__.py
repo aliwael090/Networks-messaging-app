@@ -1,0 +1,1 @@
+"""Performance measurements for the chat app."""

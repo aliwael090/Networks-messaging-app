@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!-- metrics.html - live server dashboard (Student 2). Open http://localhost:8000/metrics on the laptop. -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server metrics</title>
+  <style>
+    body { font-family: sans-serif; margin: 24px; background: #f6f7f9; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+    .card { background: white; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    .label { color: #666; font-size: 13px; }
+    .value { font-size: 32px; font-weight: bold; margin-top: 4px; }
+    .small { color: #999; font-size: 12px; }
+    table { margin-top: 16px; background: white; border-collapse: collapse; }
+    td, th { padding: 6px 14px; border-bottom: 1px solid #eee; text-align: left; }
+  </style>
+</head>
+<body>
+  <h2>Server metrics <span class="small" id="updated"></span></h2>
+
+  <div class="grid">
+    <div class="card"><div class="label">Users online</div><div class="value" id="users_online">-</div>
+      <div class="small"><span id="open_sockets">-</span> open sockets</div></div>
+    <div class="card"><div class="label">Messages / second (last 10 s)</div><div class="value" id="messages_per_s">-</div>
+      <div class="small"><span id="total_messages">-</span> messages in total</div></div>
+    <div class="card"><div class="label">Throughput (bytes / second)</div><div class="value" id="bytes_per_s">-</div>
+      <div class="small"><span id="total_bytes_in">-</span> B in, <span id="total_bytes_out">-</span> B out</div></div>
+    <div class="card"><div class="label">Avg delivery latency</div><div class="value" id="avg_latency_ms">-</div>
+      <div class="small">last <span id="latency_samples">-</span> messages (server → phone → ACK)</div></div>
+  </div>
+
+  <table>
+    <thead><tr><th>Online user</th><th>Protocol</th></tr></thead>
+    <tbody id="online"></tbody>
+  </table>
+
+  <script>
+    // Ask the server for fresh numbers every second, without reloading the page.
+    async function refresh() {
+      try {
+        const res = await fetch("/metrics/data");
+        const m = await res.json();
+        for (const key of ["users_online", "open_sockets", "messages_per_s", "bytes_per_s",
+                           "total_messages", "total_bytes_in", "total_bytes_out", "latency_samples"]) {
+          document.getElementById(key).textContent = m[key];
+        }
+        document.getElementById("avg_latency_ms").textContent =
+          m.avg_latency_ms === null ? "-" : m.avg_latency_ms + " ms";
+        const rows = m.online.map(u => "<tr><td>" + escapeHtml(u.username) + "</td><td>" + u.protocol + "</td></tr>");
+        document.getElementById("online").innerHTML = rows.join("");
+        document.getElementById("updated").textContent = "· up " + m.uptime_s + " s";
+      } catch (e) {
+        document.getElementById("updated").textContent = "· server not reachable";
+      }
+    }
+    // Usernames come from users: never insert them as raw HTML.
+    function escapeHtml(t) {
+      return t.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+    refresh();
+    setInterval(refresh, 1000);
+  </script>
+</body>
+</html>

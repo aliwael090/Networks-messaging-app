@@ -1,0 +1,4 @@
+fastapi
+uvicorn[standard]
+# only for benchmarks/make_charts.py (the report charts)
+matplotlib

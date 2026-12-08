@@ -1,0 +1,363 @@
+[
+  {
+    "name": "SEND: arabic",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "مرحبا يا أنس، كيف حالك؟",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"مرحبا يا أنس، كيف حالك؟\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n42:مرحبا يا أنس، كيف حالك؟\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: double quotes",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "he said \"hello\"",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"he said \\\"hello\\\"\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n15:he said \"hello\"\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: single quotes",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "it's Ali's phone",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"it's Ali's phone\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n16:it's Ali's phone\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: braces",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "{ } {{ }} {\"type\":\"SEND\"}",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"{ } {{ }} {\\\"type\\\":\\\"SEND\\\"}\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n25:{ } {{ }} {\"type\":\"SEND\"}\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: pipe",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "a|b||c|",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"a|b||c|\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n7:a|b||c|\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: backslashes",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "C:\\Users\\ali \\\\ end\\",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"C:\\\\Users\\\\ali \\\\\\\\ end\\\\\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n20:C:\\Users\\ali \\\\ end\\\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: literal \\n typed",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "line\\nstill same line",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"line\\\\nstill same line\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n21:line\\nstill same line\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: literal \\t typed",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "col1\\tcol2",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"col1\\\\tcol2\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n10:col1\\tcol2\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: multiple lines",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "first line\nsecond line\n\nfourth line",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"first line\\nsecond line\\n\\nfourth line\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n35:first line\nsecond line\n\nfourth line\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: real tab",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "a\tb",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"a\\tb\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n3:a\tb\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: colons",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "12:30 4:hi 99:",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"12:30 4:hi 99:\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n14:12:30 4:hi 99:\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: empty message",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n0:\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: only spaces",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "   ",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"   \",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n3:   \n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: emoji",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "😀👍🏽",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"😀👍🏽\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n12:😀👍🏽\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: looks like CTP",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "CTP/1 SEND 6\n4:a1b2\n2:hi\n",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"CTP/1 SEND 6\\n4:a1b2\\n2:hi\\n\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n25:CTP/1 SEND 6\n4:a1b2\n2:hi\n\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: looks like JSON",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "{\"type\":\"ERROR\",\"code\":1,\"reason\":\"x\"}",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"{\\\"type\\\":\\\"ERROR\\\",\\\"code\\\":1,\\\"reason\\\":\\\"x\\\"}\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n38:{\"type\":\"ERROR\",\"code\":1,\"reason\":\"x\"}\n14:1733500000.123\n"
+  },
+  {
+    "name": "SEND: everything mixed",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "مرحبا \"q\" {b} | \\ \\n \\t\nline 2 😀 12:34",
+      "ts": 1733500000.123
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"مرحبا \\\"q\\\" {b} | \\\\ \\\\n \\\\t\\nline 2 😀 12:34\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n46:مرحبا \"q\" {b} | \\ \\n \\t\nline 2 😀 12:34\n14:1733500000.123\n"
+  },
+  {
+    "name": "REGISTER",
+    "msg": {
+      "type": "REGISTER",
+      "username": "ali",
+      "password": "p|a\"ss"
+    },
+    "json": "{\"type\":\"REGISTER\",\"username\":\"ali\",\"password\":\"p|a\\\"ss\"}",
+    "text": "CTP/1 REGISTER 2\n3:ali\n6:p|a\"ss\n"
+  },
+  {
+    "name": "LOGIN",
+    "msg": {
+      "type": "LOGIN",
+      "username": "ali",
+      "password": "secret"
+    },
+    "json": "{\"type\":\"LOGIN\",\"username\":\"ali\",\"password\":\"secret\"}",
+    "text": "CTP/1 LOGIN 2\n3:ali\n6:secret\n"
+  },
+  {
+    "name": "LOGIN_OK",
+    "msg": {
+      "type": "LOGIN_OK",
+      "user_id": 1,
+      "username": "ali"
+    },
+    "json": "{\"type\":\"LOGIN_OK\",\"user_id\":1,\"username\":\"ali\"}",
+    "text": "CTP/1 LOGIN_OK 2\n1:1\n3:ali\n"
+  },
+  {
+    "name": "ACK",
+    "msg": {
+      "type": "ACK",
+      "uuid": "uuid-1",
+      "msg_id": 12
+    },
+    "json": "{\"type\":\"ACK\",\"uuid\":\"uuid-1\",\"msg_id\":12}",
+    "text": "CTP/1 ACK 2\n6:uuid-1\n2:12\n"
+  },
+  {
+    "name": "DELIVER to a group",
+    "msg": {
+      "type": "DELIVER",
+      "uuid": "uuid-1",
+      "msg_id": 12,
+      "conv_id": 7,
+      "from": "ali",
+      "to": "",
+      "content": "group hi",
+      "ts": 1733500000.5
+    },
+    "json": "{\"type\":\"DELIVER\",\"uuid\":\"uuid-1\",\"msg_id\":12,\"conv_id\":7,\"from\":\"ali\",\"to\":\"\",\"content\":\"group hi\",\"ts\":1733500000.5}",
+    "text": "CTP/1 DELIVER 7\n6:uuid-1\n2:12\n1:7\n3:ali\n0:\n8:group hi\n12:1733500000.5\n"
+  },
+  {
+    "name": "HISTORY",
+    "msg": {
+      "type": "HISTORY",
+      "conv_id": 3
+    },
+    "json": "{\"type\":\"HISTORY\",\"conv_id\":3}",
+    "text": "CTP/1 HISTORY 1\n1:3\n"
+  },
+  {
+    "name": "ERROR",
+    "msg": {
+      "type": "ERROR",
+      "code": 404,
+      "reason": "no user omar"
+    },
+    "json": "{\"type\":\"ERROR\",\"code\":404,\"reason\":\"no user omar\"}",
+    "text": "CTP/1 ERROR 2\n3:404\n12:no user omar\n"
+  },
+  {
+    "name": "CREATE_GROUP",
+    "msg": {
+      "type": "CREATE_GROUP",
+      "name": "Networks team",
+      "members": "ali,anas,omar"
+    },
+    "json": "{\"type\":\"CREATE_GROUP\",\"name\":\"Networks team\",\"members\":\"ali,anas,omar\"}",
+    "text": "CTP/1 CREATE_GROUP 2\n13:Networks team\n13:ali,anas,omar\n"
+  },
+  {
+    "name": "GROUP_CREATED",
+    "msg": {
+      "type": "GROUP_CREATED",
+      "conv_id": 7,
+      "name": "مجموعة | {team}",
+      "members": "ali,anas,mahmoud,omar"
+    },
+    "json": "{\"type\":\"GROUP_CREATED\",\"conv_id\":7,\"name\":\"مجموعة | {team}\",\"members\":\"ali,anas,mahmoud,omar\"}",
+    "text": "CTP/1 GROUP_CREATED 3\n1:7\n21:مجموعة | {team}\n21:ali,anas,mahmoud,omar\n"
+  },
+  {
+    "name": "SEND: whole-number ts",
+    "msg": {
+      "type": "SEND",
+      "uuid": "uuid-1",
+      "conv_id": 3,
+      "from": "ali",
+      "to": "anas",
+      "content": "whole-number ts",
+      "ts": 1733500000.0
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-1\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"whole-number ts\",\"ts\":1733500000.0}",
+    "text": "CTP/1 SEND 6\n6:uuid-1\n1:3\n3:ali\n4:anas\n15:whole-number ts\n12:1733500000.0\n"
+  },
+  {
+    "name": "SEND: keys in another order",
+    "msg": {
+      "ts": 1733500000.123,
+      "content": "keys shuffled",
+      "to": "anas",
+      "from": "ali",
+      "conv_id": 3,
+      "uuid": "uuid-9",
+      "type": "SEND"
+    },
+    "json": "{\"type\":\"SEND\",\"uuid\":\"uuid-9\",\"conv_id\":3,\"from\":\"ali\",\"to\":\"anas\",\"content\":\"keys shuffled\",\"ts\":1733500000.123}",
+    "text": "CTP/1 SEND 6\n6:uuid-9\n1:3\n3:ali\n4:anas\n13:keys shuffled\n14:1733500000.123\n"
+  }
+]

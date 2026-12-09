@@ -278,3 +278,4 @@ def get_user_conversations(user_id):
                        "members": members})
     conn.close()
     return result
+    

@@ -13,6 +13,13 @@ SCHEMA_PATH = os.path.join(HERE, "schema.sql")
 HASH_ITERATIONS = 100_000
 
 
+def get_connection():
+    """Open a SQLite connection and enforce foreign key constraints."""
+    conn = sqlite3.connect(DB_PATH)
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
 def hash_password(password):
     """Return 'salt$hash' (both in hex). The plain password is never stored."""
     salt = os.urandom(16)  # a new random salt for every user
@@ -28,18 +35,19 @@ def check_password(password, stored):
     # compare_digest takes the same time whether the passwords match or not
     return hmac.compare_digest(digest.hex(), digest_hex)
 
+
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
-    file = open(SCHEMA_PATH, "r")
-    sql_script = file.read()
-    file.close()
+    with open(SCHEMA_PATH, "r", encoding="utf-8") as file:
+        sql_script = file.read()
     cursor.executescript(sql_script)
     conn.commit()
     conn.close()
 
+
 def register_user(username, password):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT user_id FROM users WHERE username = ?", (username,))
     existing = cursor.fetchone()
@@ -53,8 +61,9 @@ def register_user(username, password):
     conn.close()
     return {"status": "ok", "user_id": user_id, "username": username}
 
+
 def login_user(username, password):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT user_id, username, password FROM users WHERE username = ?", (username,))
     row = cursor.fetchone()
@@ -63,8 +72,9 @@ def login_user(username, password):
         return {"status": "ok", "user_id": row[0], "username": row[1]}
     return {"status": "error", "message": "Invalid username or password"}
 
+
 def get_or_create_dm(user1_id, user2_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT conv_id FROM conversations WHERE is_group = 0")
     dms = cursor.fetchall()
@@ -87,8 +97,9 @@ def get_or_create_dm(user1_id, user2_id):
     conn.close()
     return conv_id
 
+
 def create_group(group_name, member_ids):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("INSERT INTO conversations (conv_name, is_group) VALUES (?, 1)", (group_name,))
     conv_id = cursor.lastrowid
@@ -98,8 +109,9 @@ def create_group(group_name, member_ids):
     conn.close()
     return conv_id
 
+
 def save_message(client_msg_uuid, conv_id, sender_id, protocol_used, content):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT msg_id, sent_at FROM messages WHERE client_msg_uuid = ?", (client_msg_uuid,))
     existing = cursor.fetchone()
@@ -124,8 +136,9 @@ def save_message(client_msg_uuid, conv_id, sender_id, protocol_used, content):
     conn.close()
     return {"msg_id": msg_id, "duplicate": False, "sent_at": sent_at}
 
+
 def get_undelivered_messages(user_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     # ORDER BY msg_id: missed messages are sent back in the order they were saved.
     cursor.execute("SELECT msg_id FROM message_status WHERE recipient_id = ? AND is_delivered = 0 ORDER BY msg_id", (user_id,))
@@ -152,16 +165,18 @@ def get_undelivered_messages(user_id):
     conn.close()
     return results
 
+
 def mark_messages_delivered(user_id, msg_ids):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     for mid in msg_ids:
         cursor.execute("UPDATE message_status SET is_delivered = 1 WHERE recipient_id = ? AND msg_id = ?", (user_id, mid))
     conn.commit()
     conn.close()
 
+
 def get_chat_history(conv_id):
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT msg_id, client_msg_uuid, sender_id, protocol_used, content, sent_at FROM messages WHERE conv_id = ? ORDER BY msg_id ASC", (conv_id,))
     rows = cursor.fetchall()
@@ -181,9 +196,10 @@ def get_chat_history(conv_id):
     conn.close()
     return history
 
+
 def get_user_id(username):
     """Return the user_id for a username, or None if no such user exists."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT user_id FROM users WHERE username = ?", (username,))
     row = cursor.fetchone()
@@ -196,7 +212,7 @@ def get_user_id(username):
 def get_group_members(conv_id):
     """Members of a group as [{"user_id": 1, "username": "ali"}, ...],
     in the order they were added. Returns None if conv_id is not a group."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute("SELECT is_group FROM conversations WHERE conv_id = ?", (conv_id,))
     row = cursor.fetchone()
@@ -217,7 +233,7 @@ def get_group_members(conv_id):
 def get_user_groups(user_id):
     """Every group the user is in, ordered by conv_id:
     [{"conv_id": 7, "name": "Team", "members": ["ali", "anas", "omar"]}, ...]"""
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
         "SELECT conversations.conv_id, conversations.conv_name FROM conversations "
@@ -240,7 +256,7 @@ def get_user_conversations(user_id):
     """Every conversation (one-to-one and group) the user is in, ordered by conv_id:
     [{"conv_id": 3, "is_group": 0, "name": None, "members": ["ali", "anas"]}, ...]
     Used to send a user's full history, e.g. when they log in on a second device."""
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
         "SELECT conversations.conv_id, conversations.is_group, conversations.conv_name "

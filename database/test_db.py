@@ -126,6 +126,20 @@ class TestDatabase(unittest.TestCase):
         self.assertEqual(history[0]["sender"], "omar")
         self.assertEqual(history[0]["content"], "Group msg")
 
+    def test_get_or_create_dm_reuses_existing_and_ignores_groups(self):
+        u1 = db.register_user("ali", "p1")["user_id"]
+        u2 = db.register_user("anas", "p2")["user_id"]
+        u3 = db.register_user("omar", "p3")["user_id"]
+
+        # Even if u1 and u2 share a group, get_or_create_dm must create a 1-to-1 DM
+        group_id = db.create_group("StudyGroup", [u1, u2, u3])
+        dm_id_1 = db.get_or_create_dm(u1, u2)
+        self.assertNotEqual(dm_id_1, group_id)
+
+        # Calling again in either user order returns the exact same DM conv_id
+        dm_id_2 = db.get_or_create_dm(u2, u1)
+        self.assertEqual(dm_id_1, dm_id_2)
+
 
 if __name__ == "__main__":
     unittest.main()

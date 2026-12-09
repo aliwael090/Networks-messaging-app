@@ -76,18 +76,17 @@ def login_user(username, password):
 def get_or_create_dm(user1_id, user2_id):
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT conv_id FROM conversations WHERE is_group = 0")
-    dms = cursor.fetchall()
-
-    for dm in dms:
-        cid = dm[0]
-        cursor.execute("SELECT * FROM conversation_members WHERE conv_id = ? AND user_id = ?", (cid, user1_id))
-        m1 = cursor.fetchone()
-        cursor.execute("SELECT * FROM conversation_members WHERE conv_id = ? AND user_id = ?", (cid, user2_id))
-        m2 = cursor.fetchone()
-        if m1 is not None and m2 is not None:
-            conn.close()
-            return cid
+    cursor.execute(
+        "SELECT c.conv_id FROM conversations c "
+        "JOIN conversation_members m1 ON m1.conv_id = c.conv_id "
+        "JOIN conversation_members m2 ON m2.conv_id = c.conv_id "
+        "WHERE c.is_group = 0 AND m1.user_id = ? AND m2.user_id = ?",
+        (user1_id, user2_id)
+    )
+    row = cursor.fetchone()
+    if row is not None:
+        conn.close()
+        return row[0]
 
     cursor.execute("INSERT INTO conversations (is_group) VALUES (0)")
     conv_id = cursor.lastrowid
@@ -278,4 +277,3 @@ def get_user_conversations(user_id):
                        "members": members})
     conn.close()
     return result
-    
